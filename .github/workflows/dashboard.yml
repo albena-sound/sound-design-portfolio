@@ -1,0 +1,95 @@
+name: Dashboard
+
+# Updates the study and projects panel in README.md
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dashboard
+
+jobs:
+  dashboard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Update README panel
+        shell: python
+        run: |
+          import csv, glob, os, re, sys
+          START, END = "<!--PANEL-->", "<!--/PANEL-->"
+
+          # Study hours: accepts a "minutes" or an "hours" column
+          total, days = 0.0, set()
+          if os.path.exists("log/hours.csv"):
+              with open("log/hours.csv", encoding="utf-8-sig", newline="") as f:
+                  reader = csv.DictReader(f)
+                  fields = reader.fieldnames or []
+                  if "minutes" not in fields and "hours" not in fields:
+                      sys.exit("log/hours.csv needs a 'minutes' or an 'hours' column")
+                  for n, row in enumerate(reader, 2):
+                      try:
+                          if "minutes" in fields:
+                              value = float(row["minutes"]) / 60
+                          else:
+                              value = float(row["hours"])
+                      except (TypeError, ValueError):
+                          sys.exit(f"log/hours.csv, line {n}: the time is not a number")
+                      total += value
+                      days.add(row.get("date"))
+
+          # Projects: one project.yml per folder
+          projects = []
+          for path in sorted(glob.glob("projects/*/project.yml")):
+              folder = os.path.dirname(path)
+              if os.path.basename(folder).startswith("_"):
+                  continue
+              data = {}
+              with open(path, encoding="utf-8-sig") as f:
+                  for line in f:
+                      m = re.match(r"(\w+):\s*(.*?)\s*$", line)
+                      if m:
+                          data[m[1]] = m[2].strip("\"'").replace("|", "/")
+              projects.append((folder, data))
+
+          delivered = sum(d.get("status") == "delivered" for _, d in projects)
+          out = [
+              f"**Study hours:** {total:.1f} · **Study days:** {len(days)} · **Projects delivered:** {delivered}",
+              "",
+              "| Project | Topic | Status | Test | Video |",
+              "|---|---|---|---|---|",
+          ]
+          for folder, d in projects:
+              title = d.get("title") or os.path.basename(folder)
+              status = d.get("status", "").replace("_", " ").capitalize()
+              test = d["test_score"] + " %" if d.get("test_score") else "-"
+              video = f"[Watch]({d['youtube']})" if d.get("youtube") else "-"
+              out.append(f"| [{title}]({folder}) | {d.get('topic', '')} | {status} | {test} | {video} |")
+
+          with open("README.md", encoding="utf-8") as f:
+              readme = f.read()
+          if START not in readme or END not in readme:
+              sys.exit(f"README.md needs the markers {START} and {END}")
+          before, rest = readme.split(START, 1)
+          after = rest.split(END, 1)[1]
+          with open("README.md", "w", encoding="utf-8") as f:
+              f.write(before + START + "\n" + "\n".join(out) + "\n" + END + after)
+
+      - name: Save changes
+        run: |
+          if git diff --quiet README.md; then
+            echo "README is already up to date"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md
+          git commit -m "Update dashboard"
+          git push
