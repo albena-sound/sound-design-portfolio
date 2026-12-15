@@ -13,6 +13,11 @@ Experimental composer and aspiring game sound designer.
 ## Dashboard
 
 <!--PANEL-->
+**Study hours:** 3.5 · **Study days:** 2 · **Projects delivered:** 1
+
+| Project | Topic | Status | Test | Video |
+|---|---|---|---|---|
+| [Repository up and running](projects/00-repository) | Kick-off: study plan, repository and method | Delivered | 100 % | - |
 <!--/PANEL-->
 
 ## Repository structure
