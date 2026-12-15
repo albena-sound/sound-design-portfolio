@@ -1,4 +1,4 @@
-date,minutes,chapter,activity
-2026-12-14,133,0,"Kick-off"
-2026-12-15,50,0,"Kick-off"
-2026-12-15,setup,1,Create repository
+date,project,hours,notes
+2026-12-14,github setup,1.5,"Kick-off"
+2026-12-15,github setup,1,Create repository
+2026-12-15,itchio setup,1,Create dashboard
